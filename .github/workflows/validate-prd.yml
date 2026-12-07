@@ -7,26 +7,45 @@ on:
   pull_request:
     paths:
       - "docs/prd/**"
-      - ".claude/skills/lean-prd/scripts/**"
+      - ".claude/skills/lean-prd/**"
+      - ".github/workflows/validate-prd.yml"
   push:
     branches: [main]
     paths:
       - "docs/prd/**"
+      - ".claude/skills/lean-prd/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      # 검증 스크립트에 추가한 규칙이 실제로 오류를 잡는지 먼저 확인한다
+      - name: Test custom validation rules
+        run: python3 -m unittest discover -s .claude/skills/lean-prd/scripts -v
+
+      # 스타터 버전은 `validate | tee` 의 종료 코드가 tee 것이라 검증이 실패해도 job이 통과했다.
+      # PIPESTATUS로 스크립트 자체의 종료 코드를 돌려준다.
       - name: Validate PRD structure
         run: |
-          python3 .claude/skills/lean-prd/scripts/validate_prd.py docs/prd | tee docs/prd/VALIDATION.txt
+          if [ ! -f docs/prd/00-overview.md ]; then
+            echo "::notice::docs/prd에 PRD가 아직 없어 검증을 건너뜁니다 (스킬만 바뀐 PR)" | tee validation.txt
+            exit 0
+          fi
+          python3 .claude/skills/lean-prd/scripts/validate_prd.py docs/prd | tee validation.txt
+          exit "${PIPESTATUS[0]}"
+
       - name: Upload validation report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: prd-validation
-          path: docs/prd/VALIDATION.txt
+          path: validation.txt
