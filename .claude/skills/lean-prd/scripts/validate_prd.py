@@ -29,6 +29,13 @@ ID 네임스페이스: 가설 H#, 지표 M#, 실험 E#, 마일스톤 MS#, Pivot 
   (지표와 마일스톤을 둘 다 M#로 쓰면 "M2 ≥ 50%"가 지표인지 마일스톤인지 읽을 수 없어 분리한다.)
 
 학생 확장 지점: 파일 하단 CUSTOM_RULES 에 함수를 추가한다 (과제 Part A-3).
+
+이 저장소에서 추가한 규칙 (2026-12-07):
+    - [targets]     같은 M#의 숫자가 05 목표 = 06 통과 임계값 = 03 성공 기준 = 09 종료 조건
+                    (위 "검사하지 않는 것"의 첫 항목을 이제 검사한다)
+    - [sources]     08에 URL과 확인일(YYYY-MM-DD)이 함께 있는 출처 3개 이상
+    - [assumptions] 본문에 [가정] 태그가 있으면 00 §2와 11 Cycle 0에 가정 목록
+    - [events]      04/05 이벤트 이름 일치 (스타터 예시를 그대로 활성화)
 """
 from __future__ import annotations
 
@@ -374,9 +381,106 @@ BASE_RULES = [
 #             r.fail(f"[team] 07 §1 '{row[0]}' 투입(FTE)에 숫자 없음")
 #     r.ok("[team] FTE 검사 완료")
 
+def rule_events_match(prd: Path, r: Report) -> None:
+    """(스타터 예시를 그대로 활성화) 04 §3 이벤트 이름과 05 §4 이벤트 이름이 일치하는지."""
+    ev = re.compile(r"`([a-z_]+)`")
+    e04 = set(ev.findall(section(read(prd, "04-requirements.md"), "## 3. 비기능 요구사항")))
+    e05 = set(ev.findall(section(read(prd, "05-metrics.md"), "## 4. 측정 방법과 이벤트")))
+    if e04 != e05:
+        r.fail(f"[events] 04/05 이벤트 불일치: 04에만 {sorted(e04 - e05)}, 05에만 {sorted(e05 - e04)}")
+    else:
+        r.ok("[events] 04/05 이벤트 이름 일치")
+
+
+# --- 아래 3개는 이 저장소에서 추가한 규칙 (Part A-3) -------------------------
+
+ID_TOKEN_RE = re.compile(r"\b(?:MS|M|H|E|P|T)\d+\b")
+NUM_RE = re.compile(r"\d+(?:\.\d+)?")
+TARGET_PAIR_RE = re.compile(r"\b(M\d+)\s*(?:≥|>=)\s*(\d+(?:\.\d+)?)")
+
+
+def first_number(cell: str) -> float | None:
+    """ID(M2, MS1 …)의 숫자를 빼고 셀의 첫 숫자를 읽는다."""
+    m = NUM_RE.search(ID_TOKEN_RE.sub("", cell))
+    return float(m.group()) if m else None
+
+
+def rule_targets_consistent(prd: Path, r: Report) -> None:
+    """05 §2 목표치 = 06 §3 통과 임계값 = 03 §4 성공 기준 = 09 §1 종료 조건 (같은 M#의 숫자).
+
+    기본 스크립트는 "숫자가 서로 같은지"를 검사하지 않는다고 명시한다. 그런데 파일을 나눠 쓰면
+    한 곳만 고치고 나머지를 놓치기 쉽고, 결과가 나온 뒤 어느 숫자가 기준이었는지 다툼이 생긴다.
+    """
+    targets: dict[str, float] = {}
+    for row in table_rows(section(read(prd, "05-metrics.md"), "## 2. AARRR 지표")):
+        if len(row) >= 6 and M_ID_RE.fullmatch(row[0]):
+            n = first_number(row[5])
+            if n is not None:
+                targets[row[0]] = n
+    if not targets:
+        r.fail("[targets] 05 §2에서 숫자 목표가 있는 M#를 찾지 못함")
+        return
+
+    mismatches = []
+    for row in table_rows(section(read(prd, "06-experiment-plan.md"), "## 3. 판단 기준")):
+        if len(row) < 3:
+            continue
+        mid = M_ID_RE.search(row[1])
+        n = first_number(row[2])
+        if mid and n is not None and mid.group() in targets and n != targets[mid.group()]:
+            mismatches.append(f"06 {row[0]} {mid.group()} 통과 {n:g} ≠ 05 목표 {targets[mid.group()]:g}")
+
+    for name, heading in [
+        ("03-solution-and-mvp.md", "## 4. MVP 성공 기준"),
+        ("09-milestones.md", "## 1. 마일스톤 개요"),
+    ]:
+        for mid, val in TARGET_PAIR_RE.findall(section(read(prd, name), heading)):
+            if mid in targets and float(val) != targets[mid]:
+                mismatches.append(f"{name[:2]} {mid} ≥ {val} ≠ 05 목표 {targets[mid]:g}")
+
+    for m in mismatches:
+        r.fail(f"[targets] 숫자 불일치: {m}")
+    r.ok(f"[targets] 05 목표 {len(targets)}개 기준 03·06·09 숫자 일치 검사 완료")
+
+
+def rule_stack_sources_dated(prd: Path, r: Report) -> None:
+    """08에 가격·한도 출처가 URL과 확인일(YYYY-MM-DD)로 3개 이상 있는지.
+
+    과제 명세 §9: 도구 가격은 AI가 알려준 값이 오래됐을 수 있으므로 직접 확인하고 출처를 남긴다.
+    URL만 있고 날짜가 없으면 언제 기준 가격인지 알 수 없어 다음 사람이 다시 확인해야 한다.
+    """
+    lines = read(prd, "08-tech-stack.md").splitlines()
+    dated = [l for l in lines if re.search(r"https?://", l) and re.search(r"\d{4}-\d{2}-\d{2}", l)]
+    if len(dated) < 3:
+        r.fail(f"[sources] 08: URL + 확인일(YYYY-MM-DD)이 함께 있는 출처 {len(dated)}개 — 최소 3개")
+    else:
+        r.ok(f"[sources] 08: 날짜가 있는 출처 {len(dated)}개")
+
+
+def rule_assumptions_logged(prd: Path, r: Report) -> None:
+    """본문에 [가정] 태그가 있으면 00 §2와 11 Cycle 0에도 가정 목록이 있는지.
+
+    SKILL.md 1단계: 사용자가 답하지 않은 항목은 기본 가정으로 채우고 [가정] 태그를 단다.
+    태그만 본문에 흩어져 있고 목록이 없으면, 다음 사이클에서 무엇이 검증 안 된 전제인지 놓친다.
+    """
+    tagged = [n for n in FILES[1:11] if "[가정]" in read(prd, n)]
+    if not tagged:
+        r.ok("[assumptions] 본문에 [가정] 태그 없음 (모든 입력을 사용자에게서 받음)")
+        return
+    t11 = read(prd, "11-bml-log.md")
+    cycle0 = re.search(r"^## Cycle 0.*?(?=^## |\Z)", t11, flags=re.M | re.S)
+    if not cycle0 or "[가정]" not in cycle0.group():
+        r.fail(f"[assumptions] {', '.join(n[:2] for n in tagged)}에 [가정] 태그가 있는데 11 Cycle 0에 가정 목록([가정])이 없음")
+    if "[가정]" not in section(read(prd, "00-overview.md"), "## 2. 비전과 현재 단계"):
+        r.fail("[assumptions] 00 §2에 사용한 기본 가정([가정]) 목록이 없음")
+    r.ok(f"[assumptions] [가정] 태그 사용 파일 {len(tagged)}개 — 목록 검사 완료")
+
+
 CUSTOM_RULES: list = [
-    # rule_events_match,
-    # rule_team_fte,
+    rule_events_match,
+    rule_targets_consistent,
+    rule_stack_sources_dated,
+    rule_assumptions_logged,
 ]
 
 # ---------------------------------------------------------------------------
@@ -391,6 +495,10 @@ def main(argv: list[str]) -> int:
     if not prd.is_dir():
         print(f"디렉터리 없음: {prd}")
         return 2
+
+    # Windows 콘솔(cp949)에서 '—' 같은 문자를 출력하다 죽지 않도록
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
 
     r = Report()
     for rule in BASE_RULES + CUSTOM_RULES:
