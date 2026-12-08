@@ -2,7 +2,7 @@
 
 | 제품 | 버전 | 최종 수정 | 관련 가설 |
 |---|---|---|---|
-| RunCrew | 0.1 | 2026-12-08 | 전체 |
+| RunCrew | 0.2 | 2026-12-08 | 전체 |
 
 선택 원칙: ① 2주 내 첫 사용자 도달 ② 분석 이벤트 심기 쉬움 ③ Feature Flag 가능 ④ 팀이 이미 아는 것 ⑤ 무료/종량제 시작
 
@@ -26,7 +26,7 @@ flowchart LR
 
 | 계층 | 선택 | 선택 근거 (MVP 관점) | 검토한 대안 | 월 비용 (예상) | 리스크 / 전환 조건 |
 |---|---|---|---|---|---|
-| 프론트엔드 | Tally 폼 (신청·체크인) | ① 0.5일 구축, 모바일 대응 기본 제공 ② 응답 = 이벤트 | Google Forms (숨은 필드·응답 미리 채우기 제약), Flutter 앱 (스토어 심사로 사이클 1~2주 지연), PWA (MS0에는 과함) | 0원 (Tally 폼·응답 무제한, 공정 사용 범위 — 출처 1) | 브랜딩 제거·커스텀 도메인이 필요해지면 Pro $24/월 (출처 1). MS3에서 PWA로 전환 |
+| 프론트엔드 | Tally 폼 (문제 설문·신청·체크인) | ① 0.5일 구축, 모바일 대응 기본 제공 ② 응답 = 이벤트 | Google Forms (숨은 필드·응답 미리 채우기 제약), Flutter 앱 (스토어 심사로 사이클 1~2주 지연), PWA (MS0에는 과함) | 0원 (Tally 폼·응답 무제한, 공정 사용 범위 — 출처 1) | 브랜딩 제거·커스텀 도메인이 필요해지면 Pro $24/월 (출처 1). MS3에서 PWA로 전환 |
 | 백엔드 / API | 없음 → MS2 Google Apps Script | ④ MS0~MS1은 운영자가 직접 매칭하므로 서버 불필요. MS2에 Sheets 위에서 바로 자동화 | Supabase Edge Functions (설정 비용, MS0에 불필요), Firebase Functions (결제 수단 등록 필요) | 0원 (개인 계정 실행당 6분, 트리거 합계 하루 90분 — 출처 4) | 하루 트리거 실행 90분 초과 또는 신청 주 100건 초과 시 Supabase로 이전 |
 | 데이터 | Google Sheets (신청·매칭·체크인 시트) | ① Tally 응답이 바로 쌓이고 운영자가 필터로 매칭 ④ 이미 사용 중 | Supabase Postgres (PostGIS 반경 검색은 MS3 이후 필요), Airtable (무료 행 수 제한) | 0원 (스프레드시트당 최대 2,000만 셀 — 출처 3) | 개인정보 접근자가 2명 이상이 되거나 행 1만 개 초과 시 DB로 이전 |
 | 인증 | 없음 (휴대폰 번호 확인 + 운영자 수동 확인) | ① 로그인 없이 신청해야 전환율이 떨어지지 않음. 본인 확인은 운영자가 안내 메시지로 대체 | Firebase Auth 전화 인증 (MS0에 과함), 학교 메일 인증 (P2 Pivot 시 도입) | 0원 | 노쇼·허위 신청이 매칭의 10% 이상이면 학교 메일 인증 도입 (P2) |
@@ -52,7 +52,7 @@ flowchart LR
 
 ## 3. 분석 · 실험 · Feature Flag
 
-- 이벤트 수집: MS0~MS1은 Tally 응답과 매칭 시트 기록 — `04-requirements.md` §3 이벤트 표 기준 (`signup_submitted`, `match_sent`, `match_accepted`, `run_checked_in`, `rematch_requested`). MS2부터 PostHog로 같은 이름을 보낸다
+- 이벤트 수집: MS0~MS1은 Tally 응답과 매칭 시트 기록 — `04-requirements.md` §3 이벤트 표 기준 (`problem_survey_submitted`, `signup_submitted`, `match_sent`, `match_accepted`, `run_checked_in`, `rematch_requested`). MS2부터 PostHog로 같은 이름을 보낸다
 - Feature Flag: MS2부터 PostHog — 리마인드 문구 A/B(전날 저녁 vs 당일 오전)를 신청자 50%씩 노출
 - 지표 집계: 매칭 시트의 COUNTIFS로 M1~M3 자동 계산, 주 1회 리뷰. MS2에서 GitHub Actions로 시트 지표를 읽어 임계값 미달 시 Issue 생성 검토
 - 코호트: 첫 신청 주차 기준, 첫 러닝 후 D14 재신청
