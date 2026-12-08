@@ -1,0 +1,18 @@
+{
+  "data": "VIRTUAL (LLM personas + seeded behavior model) — not real users",
+  "seed": 20261208,
+  "signups": 24,
+  "pairs_proposed": 10,
+  "unmatched": [
+    "R11",
+    "R14",
+    "R05",
+    "R18"
+  ],
+  "pairs_both_accepted": 9,
+  "pairs_both_checked_in": 4,
+  "M2_pair_success_rate": 0.4444,
+  "person_show_rate_for_comparison": 0.5789,
+  "survey_respondents": 32,
+  "M1_problem_agreement": 0.4688
+}

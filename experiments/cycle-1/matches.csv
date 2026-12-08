@@ -1,0 +1,11 @@
+match_id,runner_a,runner_b,area,time_slot,a_accepted,b_accepted,a_checked_in,b_checked_in,both_accepted,both_checked_in
+E1-01,R10,R19,사하,주말오전,True,True,True,False,True,False
+E1-02,R17,R07,사하,평일저녁,True,True,True,False,True,False
+E1-03,R13,R22,사하,평일저녁,True,True,False,False,True,False
+E1-04,R16,R23,서면,주말오전,True,True,True,True,True,True
+E1-05,R04,R08,서면,평일저녁,True,True,True,True,True,True
+E1-06,R21,R06,서면,평일저녁,True,True,False,True,True,False
+E1-07,R15,R24,하단,주말오전,True,True,True,True,True,True
+E1-08,R03,R12,하단,평일저녁,True,True,True,True,True,True
+E1-09,R01,R02,하단,평일저녁,True,True,False,False,True,False
+E1-10,R09,R20,하단,평일저녁,False,True,False,False,False,False
